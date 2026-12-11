@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car auctions in Cameroon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f2f4f0;--card:#fff;--ink:#14211c;--mute:#5b6a63;--line:#d9dfd9;--green:#0f6b4a;--gold:#f2b705;--red:#c8372d;
+--head:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;--body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1713;--card:#17231d;--ink:#eaf1ec;--mute:#98a89f;--line:#2a3a32;--green:#3fbf8a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body)}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:18px}
+h1{font:800 clamp(28px,5vw,44px)/1.05 var(--head);margin:0;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:6px 0 0;max-width:46ch}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 16px}
+button.primary{background:var(--gold);border-color:var(--gold);color:#1a1400;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.tools input,.tools select{flex:1 1 180px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.car{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.pic{height:130px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 14%,var(--card))}
+.pic svg{width:70%;height:auto}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.car h2{font:600 19px/1.25 var(--head);margin:0}
+.meta{color:var(--mute);font-size:14px}
+.badge{display:inline-block;font-size:13px;font-weight:600;color:var(--green);border:1px solid var(--green);border-radius:99px;padding:0 8px;margin-left:6px;vertical-align:middle}
+.price{font:800 28px/1.1 var(--head);margin-top:4px}
+.price small{font:500 14px var(--body);color:var(--mute);margin-left:4px}
+.time{font-weight:600}.time.soon{color:var(--red)}.time.done{color:var(--mute)}
+.car button{margin-top:auto}
+.empty,.err{padding:30px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:12px}
+.err{color:var(--red)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(440px,92vw);padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h3{font:800 22px var(--head);margin:0 0 4px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+dialog input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.msg{min-height:1.3em;margin-top:10px;font-size:14px;color:var(--red)}.msg.ok{color:var(--green)}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Car auctions in Cameroon</h1>
+      <p class="sub">Browse cars, place a bid, or list your own. Highest bid when the timer ends wins.</p>
+    </div>
+    <button class="primary" id="sellBtn">List your car</button>
+  </header>
+
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search by car or city" aria-label="Search by car or city">
+    <select id="sort" aria-label="Sort">
+      <option value="ending">Ending soonest</option>
+      <option value="new">Newest listed</option>
+      <option value="low">Price: low to high</option>
+      <option value="high">Price: high to low</option>
+    </select>
+  </div>
+
+  <div id="list" class="grid" aria-live="polite"></div>
+</div>
+
+<dialog id="bidDlg">
+  <h3 id="bidTitle"></h3>
+  <p class="meta" id="bidInfo"></p>
+  <label for="bAmount">Your bid (FCFA)</label>
+  <input id="bAmount" type="number" inputmode="numeric" step="50000">
+  <p class="hint" id="bMin"></p>
+  <div class="row">
+    <div><label for="bName">Your name</label><input id="bName" maxlength="60" autocomplete="name"></div>
+    <div><label for="bPhone">Phone</label><input id="bPhone" type="tel" maxlength="20" autocomplete="tel" placeholder="+237 6XX XXX XXX"></div>
+  </div>
+  <div class="msg" id="bMsg" role="alert"></div>
+  <div class="actions"><button type="button" id="bCancel">Cancel</button><button type="button" class="primary" id="bGo">Place bid</button></div>
+</dialog>
+
+<dialog id="sellDlg">
+  <h3>List your car</h3>
+  <p class="hint">Listings are checked before they get a verified badge. Your phone number is never shown to visitors.</p>
+  <label for="sTitle">Title</label><input id="sTitle" maxlength="120" placeholder="Toyota Corolla 2012, automatic">
+  <div class="row">
+    <div><label for="sYear">Year</label><input id="sYear" type="number" min="1960" max="2100"></div>
+    <div><label for="sKm">Mileage (km)</label><input id="sKm" type="number" min="0"></div>
+  </div>
+  <div class="row">
+    <div><label for="sCity">City</label><input id="sCity" maxlength="60" placeholder="Yaoundé"></div>
+    <div><label for="sPrice">Starting price (FCFA)</label><input id="sPrice" type="number" min="100000" step="50000"></div>
+  </div>
+  <div class="row">
+    <div><label for="sDays">Auction length</label>
+      <select id="sDays" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit">
+        <option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="9">9 days</option>
+      </select></div>
+    <div><label for="sColor">Car colour</label><input id="sColor" type="color" value="#6f8896" style="height:42px;padding:4px"></div>
+  </div>
+  <label for="sPhone">Your phone</label><input id="sPhone" type="tel" maxlength="20" autocomplete="tel" placeholder="+237 6XX XXX XXX">
+  <div class="msg" id="sMsg" role="alert"></div>
+  <div class="actions"><button type="button" id="sCancel">Cancel</button><button type="button" class="primary" id="sGo">Publish listing</button></div>
+</dialog>
+
+<script>
+// ---- Supabase settings -------------------------------------------------
+const SUPABASE_URL = "https://YOUR-PROJECT-REF.supabase.co"; // <-- replace with your Project URL
+const SUPABASE_KEY = "sb_publishable_GidYqq5UAms0RVPD5BV-AQ_PWxeVadh";
+// -----------------------------------------------------------------------
+
+const COLS = "id,title,year,km,city,start_price,current_bid,bids_count,ends_at,verified,color,created_at"; // never seller_phone
+const STEP = 50000;
+let cars = [];
+let active = null;
+
+const $ = id => document.getElementById(id);
+const fmt = n => new Intl.NumberFormat("fr-FR").format(n) + " FCFA";
+
+async function api(path, opts = {}) {
+  const res = await fetch(SUPABASE_URL + "/rest/v1/" + path, {
+    ...opts,
+    headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json", ...(opts.headers || {}) }
+  });
+  if (!res.ok) {
+    let m = "Something went wrong. Try again.";
+    try { m = (await res.json()).message || m; } catch (e) {}
+    throw new Error(m);
+  }
+  const t = await res.text();
+  return t ? JSON.parse(t) : null;
+}
+
+async function load() {
+  try {
+    cars = await api("cars?select=" + COLS + "&order=ends_at.asc&limit=200");
+    render();
+  } catch (e) {
+    $("list").innerHTML = "";
+    const d = document.createElement("div");
+    d.className = "err"; d.style.gridColumn = "1/-1";
+    d.textContent = "Cars could not be loaded: " + e.message;
+    $("list").appendChild(d);
+  }
+}
+
+function carSvg(color) {
+  return '<svg viewBox="0 0 200 80" aria-hidden="true"><path d="M10 56c0-8 6-10 14-12l22-18c4-3 8-4 13-4h50c6 0 10 2 14 5l20 16c10 1 18 3 18 13v4H10z" fill="' + color + '"/><circle cx="52" cy="60" r="12" fill="#14211c"/><circle cx="52" cy="60" r="5" fill="#cfd6d1"/><circle cx="150" cy="60" r="12" fill="#14211c"/><circle cx="150" cy="60" r="5" fill="#cfd6d1"/></svg>';
+}
+
+function remaining(iso) {
+  const ms = new Date(iso) - Date.now();
+  if (ms <= 0) return { text: "Auction ended", cls: "done", over: true };
+  const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  const text = d > 0 ? d + "d " + h + "h left" : h > 0 ? h + "h " + m + "m left" : m + "m " + String(sec).padStart(2, "0") + "s left";
+  return { text, cls: ms < 3600000 ? "soon" : "", over: false };
+}
+
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  let rows = cars.filter(c => !q || (c.title + " " + c.city).toLowerCase().includes(q));
+  const by = {
+    ending: (a, b) => new Date(a.ends_at) - new Date(b.ends_at),
+    new: (a, b) => new Date(b.created_at) - new Date(a.created_at),
+    low: (a, b) => a.current_bid - b.current_bid,
+    high: (a, b) => b.current_bid - a.current_bid
+  }[$("sort").value];
+  rows.sort(by);
+  if ($("sort").value === "ending") rows.sort((a, b) => (new Date(a.ends_at) < Date.now()) - (new Date(b.ends_at) < Date.now()));
+
+  const list = $("list");
+  list.innerHTML = "";
+  if (!rows.length) {
+    const d = document.createElement("div");
+    d.className = "empty"; d.style.gridColumn = "1/-1";
+    d.textContent = cars.length ? "No car matches your search." : "No cars listed yet. Be the first: choose List your car.";
+    list.appendChild(d);
+    return;
+  }
+  for (const c of rows) {
+    const color = /^#[0-9a-fA-F]{6}$/.test(c.color) ? c.color : "#6f8896";
+    const t = remaining(c.ends_at);
+    const el = document.createElement("article");
+    el.className = "car";
+    el.innerHTML = '<div class="pic" style="--c:' + color + '">' + carSvg(color) + '</div>' +
+      '<div class="body"><h2></h2><div class="meta"></div><div class="price"><span></span><small></small></div>' +
+      '<div class="time ' + t.cls + '" data-end="' + c.ends_at + '"></div><button class="primary"></button></div>';
+    const h2 = el.querySelector("h2");
+    h2.textContent = c.title;
+    if (c.verified) { const b = document.createElement("span"); b.className = "badge"; b.textContent = "Verified"; h2.appendChild(b); }
+    el.querySelector(".meta").textContent = c.year + " · " + new Intl.NumberFormat("fr-FR").format(c.km) + " km · " + c.city;
+    el.querySelector(".price span").textContent = fmt(c.current_bid);
+    el.querySelector(".price small").textContent = c.bids_count + (c.bids_count === 1 ? " bid" : " bids");
+    el.querySelector(".time").textContent = t.text;
+    const btn = el.querySelector("button");
+    btn.textContent = t.over ? "Auction ended" : "Place a bid";
+    btn.disabled = t.over;
+    btn.addEventListener("click", () => openBid(c));
+    list.appendChild(el);
+  }
+}
+
+// live countdowns without re-rendering
+setInterval(() => {
+  document.querySelectorAll(".time[data-end]").forEach(el => {
+    const t = remaining(el.dataset.end);
+    el.textContent = t.text;
+    el.className = "time " + t.cls;
+  });
+}, 1000);
+setInterval(() => { if (!document.querySelector("dialog[open]")) load(); }, 20000);
+
+// ---- Bidding ----
+function minBid(c) { return c.bids_count === 0 ? c.start_price : c.current_bid + STEP; }
+
+function openBid(c) {
+  active = c;
+  $("bidTitle").textContent = c.title;
+  $("bidInfo").textContent = "Current price: " + fmt(c.current_bid);
+  $("bMin").textContent = "Minimum bid: " + fmt(minBid(c));
+  $("bAmount").value = minBid(c);
+  $("bMsg").textContent = ""; $("bMsg").className = "msg";
+  $("bidDlg").showModal();
+}
+
+$("bGo").addEventListener("click", async () => {
+  const amount = parseInt($("bAmount").value, 10);
+  const msg = $("bMsg"), btn = $("bGo");
+  msg.className = "msg";
+  if (!amount) { msg.textContent = "Enter your bid amount."; return; }
+  if (amount < minBid(active)) { msg.textContent = "Your bid must be at least " + fmt(minBid(active)) + "."; return; }
+  btn.disabled = true; msg.textContent = "Placing your bid…";
+  try {
+    await api("rpc/place_bid", { method: "POST", body: JSON.stringify({
+      p_car: active.id, p_amount: amount, p_name: $("bName").value, p_phone: $("bPhone").value }) });
+    msg.className = "msg ok"; msg.textContent = "Bid placed. You are the highest bidder.";
+    await load();
+    setTimeout(() => $("bidDlg").close(), 1200);
+  } catch (e) { msg.textContent = e.message; }
+  btn.disabled = false;
+});
+$("bCancel").addEventListener("click", () => $("bidDlg").close());
+
+// ---- Listing a car ----
+$("sellBtn").addEventListener("click", () => { $("sMsg").textContent = ""; $("sellDlg").showModal(); });
+$("sCancel").addEventListener("click", () => $("sellDlg").close());
+
+$("sGo").addEventListener("click", async () => {
+  const msg = $("sMsg"), btn = $("sGo");
+  msg.className = "msg";
+  const price = parseInt($("sPrice").value, 10);
+  const body = {
+    title: $("sTitle").value.trim(),
+    year: parseInt($("sYear").value, 10),
+    km: parseInt($("sKm").value, 10),
+    city: $("sCity").value.trim(),
+    start_price: price,
+    current_bid: price,
+    ends_at: new Date(Date.now() + parseInt($("sDays").value, 10) * 86400000).toISOString(),
+    color: $("sColor").value,
+    seller_phone: $("sPhone").value.trim()
+  };
+  if (body.title.length < 3) { msg.textContent = "Enter a title of at least 3 characters."; return; }
+  if (!(body.year >= 1960) || isNaN(body.km) || body.km < 0) { msg.textContent = "Check the year and mileage."; return; }
+  if (body.city.length < 2) { msg.textContent = "Enter the city."; return; }
+  if (!(price >= 100000)) { msg.textContent = "The starting price must be at least 100 000 FCFA."; return; }
+  if (body.seller_phone.length < 8) { msg.textContent = "Enter a valid phone number."; return; }
+  btn.disabled = true; msg.textContent = "Publishing…";
+  try {
+    await api("cars", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(body) });
+    msg.className = "msg ok"; msg.textContent = "Your car is listed.";
+    await load();
+    setTimeout(() => { $("sellDlg").close(); $("sellDlg").querySelectorAll("input").forEach(i => { if (i.type !== "color") i.value = ""; }); }, 1000);
+  } catch (e) { msg.textContent = e.message; }
+  btn.disabled = false;
+});
+
+$("q").addEventListener("input", render);
+$("sort").addEventListener("change", render);
+load();
+</script>
+</body>
+</html>
